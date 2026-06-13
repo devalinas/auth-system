@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* `User` table represents a separate user in the system. It contains basic 
+information about the user such as email, password, display name, profile picture, 
+role and authentication method. */
+model User {
+  id String @id @default(uuid())
+  
+  email String @unique
+  password String
+  
+  displayName String @map("display_name")
+  picture String?
+  
+  role UserRole @default(REGULAR)
+  
+  isEmailVerified Boolean @default(false) @map("is_email_verified")
+  isTwoFactorAuthEnabled Boolean @default(false) @map("is_two_factor_auth_enabled")
+  method AuthMethod
+
+  accounts Account[]
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  @@map("users")
+}
+
+/* `Account` table represents data related to the authentication method of the user. 
+For example, if the user signed up with Google, there will be an account with 
+method = GOOGLE and providerAccountId = google's user id */
+model Account {
+  id String @id @default(uuid())
+
+  type String
+  provider String
+  providerAccountId String @map("provider_account_id")
+
+  refreshToken String? @map("refresh_token")
+  accessToken String? @map("access_token")
+  expiresAt Int? @map("expires_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @map("user_id")
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+/* `Token` table is used to store tokens for email verification, password reset and 2FA. 
+Each token is associated with an email and has a type (verification, password reset or 2FA) and an expiration date. */
+model Token {
+  id String @id @default(uuid())
+  
+  email String
+  token String @unique
+  type TokenType
+  expiresAt DateTime @map("expires_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  @@index([email, type])
+  @@map("tokens")
+}
+
+enum UserRole {
+  REGULAR
+  ADMIN
+}
+
+enum AuthMethod {
+  CREDENTIALS
+  GOOGLE
+  GITHUB
+  FACEBOOK
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  TWO_FACTOR_AUTH
+}
